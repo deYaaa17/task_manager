@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simple Task Board</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 20px;
+      background: #f4f4f5;
+      color: #333;
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      border: 1px solid #ddd;
+    }
+    h1 {
+      text-align: center;
+      font-size: 1.8rem;
+      margin-bottom: 20px;
+    }
+    .task-inputs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 15px;
+      flex-wrap: wrap;
+    }
+    input[type="text"], select {
+      padding: 8px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      font-size: 1rem;
+      flex: 1;
+      min-width: 140px;
+    }
+    button {
+      padding: 8px 14px;
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1rem;
+    }
+    button:hover {
+      background: #1d4ed8;
+    }
+    .task-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .column {
+      background: #f9fafb;
+      padding: 12px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+      min-height: 200px;
+    }
+    .column h2 {
+      font-size: 1rem;
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    .task {
+      background: #fff;
+      padding: 8px;
+      margin: 6px 0;
+      border-left: 4px solid #2563eb;
+      border-radius: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: grab;
+      font-size: 0.95rem;
+    }
+    .task.low-priority { border-left-color: #16a34a; }
+    .task.medium-priority { border-left-color: #facc15; }
+    .task.high-priority { border-left-color: #dc2626; }
+    .task .delete-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      font-size: 1rem;
+      color: #dc2626;
+    }
+    .task .delete-btn:hover {
+      color: #b91c1c;
+    }
+    #searchTasks {
+      width: 100%;
+      border-radius: 4px;
+    }
+    @media (max-width: 768px) {
+      .task-list { grid-template-columns: 1fr; }
+      button { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Interactive Task Manager</h1>
+
+    <div class="task-inputs">
+      <input type="text" id="newTask" placeholder="Add a task..." aria-label="New Task">
+      <select id="priority" aria-label="Task Priority">
+        <option value="Low Priority">Low Priority</option>
+        <option value="Medium Priority">Medium Priority</option>
+        <option value="High Priority">High Priority</option>
+      </select>
+      <button onclick="addTask()">Add</button>
+    </div>
+
+    <div class="task-inputs">
+      <input type="text" id="searchTasks" placeholder="Search tasks..." onkeyup="searchTasks()" aria-label="Search Tasks">
+      <button onclick="clearSearch()">Clear</button>
+    </div>
+
+    <div class="task-list">
+      <div class="column" id="toDo" ondragover="dragOver(event)" ondrop="drop(event)">
+        <h2>To Do</h2>
+      </div>
+      <div class="column" id="inProgress" ondragover="dragOver(event)" ondrop="drop(event)">
+        <h2>In Progress</h2>
+      </div>
+      <div class="column" id="done" ondragover="dragOver(event)" ondrop="drop(event)">
+        <h2>Done</h2>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let tasks = [];
+
+    function addTask() {
+      const taskInput = document.getElementById('newTask');
+      const priority = document.getElementById('priority').value;
+      const taskText = taskInput.value.trim();
+      if (taskText) {
+        const task = { id: Date.now(), text: taskText, priority: priority, status: 'toDo' };
+        tasks.push(task);
+        renderTasks();
+        taskInput.value = '';
+      }
+    }
+
+    function deleteTask(taskId) {
+      tasks = tasks.filter(task => task.id.toString() !== taskId);
+      renderTasks();
+    }
+
+    function renderTasks() {
+      ['toDo', 'inProgress', 'done'].forEach(status => {
+        const column = document.getElementById(status);
+        const titles = {toDo:"To Do", inProgress:"In Progress", done:"Done"};
+        column.innerHTML = `<h2>${titles[status]}</h2>`;
+        tasks.filter(task => task.status === status).forEach(task => {
+          const div = document.createElement('div');
+          div.className = `task ${task.priority.toLowerCase().replace(' ', '-')}`;
+          div.dataset.id = task.id;
+          div.draggable = true;
+          div.innerHTML = `
+            <span>${task.text} <small>(${task.priority})</small></span>
+            <button class="delete-btn" onclick="deleteTask('${task.id}')">✖</button>
+          `;
+          div.addEventListener('dragstart', dragStart);
+          div.addEventListener('dragend', () => div.classList.remove('dragging'));
+          column.appendChild(div);
+        });
+      });
+    }
+
+    function dragStart(e) {
+      e.target.classList.add('dragging');
+      e.dataTransfer.setData('text/plain', e.target.dataset.id);
+    }
+
+    function dragOver(e) { e.preventDefault(); }
+
+    function drop(e) {
+      e.preventDefault();
+      const taskId = e.dataTransfer.getData('text/plain');
+      const toStatus = e.target.closest('.column').id;
+      tasks = tasks.map(task => {
+        if (task.id.toString() === taskId) {
+          task.status = toStatus;
+        }
+        return task;
+      });
+      renderTasks();
+    }
+
+    function searchTasks() {
+      const searchTerm = document.getElementById('searchTasks').value.toLowerCase();
+      renderTasks();
+      tasks.forEach(task => {
+        const taskElement = document.querySelector(`.task[data-id="${task.id}"]`);
+        if (taskElement) {
+          taskElement.style.display = task.text.toLowerCase().includes(searchTerm) ? '' : 'none';
+        }
+      });
+    }
+
+    function clearSearch() {
+      document.getElementById('searchTasks').value = '';
+      renderTasks();
+    }
+
+    renderTasks();
+  </script>
+</body>
+</html>
